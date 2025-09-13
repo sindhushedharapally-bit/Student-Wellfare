@@ -1,0 +1,105 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const moodForm = document.getElementById('moodForm');
+    const sentimentResult = document.getElementById('sentimentResult');
+    const recommendations = document.getElementById('recommendations');
+    const moodChartCtx = document.getElementById('moodChart').getContext('2d');
+
+    // Load existing data or initialize
+    let wellnessData = JSON.parse(localStorage.getItem('wellnessData')) || [];
+
+    // Mood to numeric mapping for chart
+    const moodMap = {
+        'terrible': 1,
+        'bad': 2,
+        'neutral': 3,
+        'good': 4,
+        'excellent': 5
+    };
+
+    // Reverse map for labels
+    const moodLabels = ['Terrible', 'Bad', 'Neutral', 'Good', 'Excellent'];
+
+    // Recommendations based on sentiment
+    const recommendationMap = {
+        'positive': "Keep up the great mood! Consider maintaining your wellness habits.",
+        'neutral': "Try some mindfulness exercises or take a short break.",
+        'negative': "Consider reaching out to a counselor or practicing relaxation techniques."
+    };
+
+    // Render chart
+    let moodChart = new Chart(moodChartCtx, {
+        type: 'line',
+        data: {
+            labels: wellnessData.map(entry => new Date(entry.date).toLocaleDateString()),
+            datasets: [{
+                label: 'Mood Over Time',
+                data: wellnessData.map(entry => moodMap[entry.mood]),
+                fill: false,
+                borderColor: 'rgb(13, 110, 253)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            scales: {
+                y: {
+                    min: 1,
+                    max: 5,
+                    ticks: {
+                        stepSize: 1,
+                        callback: function(value) {
+                            return moodLabels[value - 1];
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Update chart function
+    function updateChart() {
+        moodChart.data.labels = wellnessData.map(entry => new Date(entry.date).toLocaleDateString());
+        moodChart.data.datasets[0].data = wellnessData.map(entry => moodMap[entry.mood]);
+        moodChart.update();
+    }
+
+    // Handle form submission
+    moodForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        const mood = document.getElementById('mood').value;
+        const notes = document.getElementById('notes').value.trim();
+
+        if (!mood) {
+            alert('Please select your mood.');
+            return;
+        }
+
+        // Analyze sentiment of notes
+        let sentiment = 'neutral';
+        if (notes.length > 0) {
+            sentiment = analyzeSentiment(notes);
+        }
+
+        // Save entry
+        const entry = {
+            date: new Date().toISOString(),
+            mood,
+            notes,
+            sentiment
+        };
+        wellnessData.push(entry);
+        localStorage.setItem('wellnessData', JSON.stringify(wellnessData));
+
+        // Show sentiment result
+        sentimentResult.textContent = `Sentiment detected: ${sentiment.charAt(0).toUpperCase() + sentiment.slice(1)}`;
+
+        // Show recommendations
+        recommendations.textContent = recommendationMap[sentiment];
+
+        // Reset form
+        moodForm.reset();
+
+        // Update chart
+        updateChart();
+    });
+});
